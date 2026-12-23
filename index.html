@@ -68,7 +68,8 @@
     opacity: 0;
     animation:
       revealHeader 10s ease-out forwards,
-      shine 5s linear infinite 10s;
+      shine 5s linear infinite 10s,
+      titleBlink 1.4s ease-in-out 10s infinite;
   }
 
   .header p {
@@ -78,25 +79,12 @@
     letter-spacing: 1px;
     clip-path: inset(0 100% 0 0);
     opacity: 0;
-    animation: revealHeader 10s ease-out 0.8s forwards;
+    animation:
+      revealHeader 10s ease-out 0.8s forwards,
+      subBlink 1.4s ease-in-out 10.8s infinite;
   }
 
   /* Mảnh đất và dòng hướng dẫn */
-  .ground {
-    position: fixed;
-    left: 50%;
-    bottom: 64px;
-    width: 380px;
-    height: 54px;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background:
-      radial-gradient(ellipse at 50% 20%, rgba(255, 255, 255, 0.12) 0 2%, transparent 3%),
-      radial-gradient(ellipse at 50% 55%, #4e8b3a 0 18%, #315f2a 58%, #203e20 78%, transparent 79%);
-    box-shadow: 0 14px 24px rgba(0, 0, 0, 0.38);
-    z-index: 4;
-  }
-
   .click-hint {
     position: fixed;
     left: 50%;
@@ -549,7 +537,7 @@
   .toast {
     position: fixed;
     left: 50%;
-    bottom: 272px;
+    bottom: 96px;
     z-index: 40;
     display: flex;
     align-items: center;
@@ -582,6 +570,17 @@
     line-height: 1;
   }
 
+  /* Chữ tiêu đề nhấp nháy */
+  @keyframes titleBlink {
+    0%, 100% { opacity: 1; filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.9)); }
+    50% { opacity: 0.35; filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.2)); }
+  }
+
+  @keyframes subBlink {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; text-shadow: 0 0 10px #fff5c7; }
+  }
+
   @keyframes shine {
     to {
       background-position: 200% center;
@@ -602,12 +601,6 @@
   }
 
   @media (max-width: 700px) {
-    .ground {
-      bottom: 52px;
-      width: 290px;
-      height: 42px;
-    }
-
     .click-hint {
       top: 76px;
     }
@@ -618,7 +611,7 @@
     }
 
     .toast {
-      bottom: 240px;
+      bottom: 84px;
       font-size: 12.5px;
       padding: 8px 14px;
     }
@@ -688,8 +681,6 @@
 
 
   <canvas id="scene" aria-label="Cây thông Giáng Sinh 3D"></canvas>
-
-  <div class="ground" aria-hidden="true"></div>
 
   <div class="gifts" aria-label="Hộp thư Giáng Sinh">
     <button type="button" class="gift gift--gold" aria-label="Mở hộp thư vàng" aria-pressed="false"
@@ -944,27 +935,99 @@
       }
     }
 
-    // Tạo hiệu ứng pháo hoa quanh đỉnh/thân cây
-    function triggerFirework(originY = -TREE_HEIGHT * 0.56) {
+    // Pháo hoa nổ khắp bầu trời (tính theo màn hình nên không dính vào cây)
+    function triggerFirework() {
       const theme = themes[currentThemeIndex];
       const allColors = [...theme.ribbon, ...theme.ornaments];
-      for (let i = 0; i < 110; i++) {
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        const speed = randomRange(2.5, 7.5);
+      let x, y;
+      if (Math.random() < 0.8) {
+        // hai bên trái / phải
+        const side = randomRange(0.07, 0.35);
+        x = width * (Math.random() < 0.5 ? side : 1 - side);
+        y = height * randomRange(0.1, 0.42);
+      } else {
+        // phía trên cao, ở giữa
+        x = width * randomRange(0.35, 0.65);
+        y = height * randomRange(0.07, 0.18);
+      }
+      const k = Math.max(0.6, Math.min(1.2, width / 900));
+      const color = allColors[Math.floor(Math.random() * allColors.length)];
+      for (let i = 0; i < 80; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = Math.sqrt(Math.random()) * 5 * k;
         sparks.push({
-          x: 0,
-          y: originY,
-          z: 0,
-          vx: Math.sin(phi) * Math.cos(theta) * speed,
-          vy: Math.cos(phi) * speed - 1.5,
-          vz: Math.sin(phi) * Math.sin(theta) * speed,
+          x, y,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
           life: 1.0,
-          decay: randomRange(0.012, 0.025),
-          size: randomRange(2, 4),
-          color: allColors[Math.floor(Math.random() * allColors.length)]
+          decay: randomRange(0.012, 0.022),
+          size: randomRange(1.2, 2.6),
+          color: Math.random() < 0.75 ? color : '#ffffff'
         });
       }
+    }
+
+    // Đất cỏ 3D: cùng phép chiếu với cây nên phóng to, thu nhỏ, xoay theo cây
+    const GRASS_Y = TREE_HEIGHT * 0.575;
+    const GRASS_R = 310;
+    const grassColors = ['#2f6b2a', '#438a34', '#5aa644', '#7cc45a'];
+    const blades = Array.from({ length: 1100 }, () => {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * GRASS_R;
+      return {
+        x: Math.cos(a) * r,
+        z: Math.sin(a) * r,
+        h: randomRange(7, 19),
+        lean: randomRange(-5, 5),
+        phase: Math.random() * Math.PI * 2,
+        shade: Math.floor(Math.random() * grassColors.length)
+      };
+    });
+
+    function drawGround(cosY, sinY, cosX, sinX) {
+      const disc = (y, radius, color) => {
+        ctx.beginPath();
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const p = project(Math.cos(a) * radius, y, Math.sin(a) * radius, cosY, sinY, cosX, sinX);
+          if (p) ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      disc(GRASS_Y + 34, GRASS_R * 0.9, '#3b2717'); // lớp đất bên dưới
+      disc(GRASS_Y + 16, GRASS_R * 0.97, '#56391f');
+      disc(GRASS_Y, GRASS_R, '#27551f');            // mặt cỏ
+      disc(GRASS_Y, GRASS_R * 0.68, '#316a27');
+
+      ctx.lineCap = 'round';
+      const zoomScale = 580 / (580 + 480 / zoom);
+      ctx.lineWidth = Math.max(0.8, 2.2 * zoomScale);
+      grassColors.forEach((color, shade) => {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        for (const b of blades) {
+          if (b.shade !== shade) continue;
+          const base = project(b.x, GRASS_Y, b.z, cosY, sinY, cosX, sinX);
+          const sway = b.lean + Math.sin(time * 0.3 + b.phase) * 2;
+          const tip = project(b.x + sway, GRASS_Y - b.h, b.z, cosY, sinY, cosX, sinX);
+          if (base && tip) {
+            ctx.moveTo(base.sx, base.sy);
+            ctx.lineTo(tip.sx, tip.sy);
+          }
+        }
+        ctx.stroke();
+      });
+    }
+
+    // Hộp thư đứng trên cỏ, đi theo cây khi phóng to / thu nhỏ
+    const giftsBox = document.querySelector('.gifts');
+    function placeGifts(cosX, sinX) {
+      const p = project(0, GRASS_Y, -220, 1, 0, cosX, sinX);
+      if (!p) return;
+      giftsBox.style.bottom = (height - p.sy) + 'px';
+      giftsBox.style.transform = `scale(${p.scale * 0.92})`;
     }
 
     // Phép chiếu 3D -> 2D
@@ -1057,6 +1120,9 @@
       ctx.clearRect(0, 0, width, height);
 
       const theme = themes[currentThemeIndex];
+
+      drawGround(cosY, sinY, cosX, sinX);
+      placeGifts(cosX, sinX);
 
       // Vẽ quầng sáng phản chiếu trên mặt đất dưới gốc cây
       const floorCenter = project(0, FLOOR_Y, 0, cosY, sinY, cosX, sinX);
@@ -1174,29 +1240,23 @@
       }
 
       // Cập nhật và vẽ pháo hoa (nếu có)
+      ctx.globalCompositeOperation = 'lighter';
       for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i];
-        s.x += s.vx;
-        s.y += s.vy;
-        s.z += s.vz;
-        s.vy += 0.08; // trọng lực
-        s.vx *= 0.985;
-        s.vz *= 0.985;
-        s.life -= s.decay;
-
-        if (s.life <= 0) {
+        const p = sparks[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.965;
+        p.vy = p.vy * 0.965 + 0.045; // trọng lực
+        p.life -= p.decay;
+        if (p.life <= 0) {
           sparks.splice(i, 1);
           continue;
         }
-
-        const sp = project(s.x, s.y, s.z, cosY, sinY, cosX, sinX);
-        if (sp) {
-          ctx.globalAlpha = s.life;
-          ctx.fillStyle = s.color;
-          ctx.beginPath();
-          ctx.arc(sp.sx, sp.sy, Math.max(0.5, s.size * sp.scale * s.life), 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.5, p.size * p.life), 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Cập nhật và vẽ tuyết rơi 3D
@@ -1262,14 +1322,15 @@
       themeBtn.textContent = `Đổi màu đèn: ${themes[currentThemeIndex].name}`;
     });
 
-    // Pháo hoa tự bắn mỗi 3 giây
+    // Pháo hoa tự bắn mỗi 2 giây, mỗi đợt 2-3 quả ở các chỗ khác nhau
     function launchFireworks() {
-      triggerFirework(-TREE_HEIGHT * randomRange(0.2, 0.56));
-      if (Math.random() < 0.4) {
-        setTimeout(() => triggerFirework(-TREE_HEIGHT * randomRange(0.2, 0.56)), 220);
+      if (document.hidden) return;
+      const count = Math.random() < 0.5 ? 2 : 3;
+      for (let i = 0; i < count; i++) {
+        setTimeout(triggerFirework, i * 280);
       }
     }
-    setInterval(launchFireworks, 3000);
+    setInterval(launchFireworks, 2000);
 
     const pauseBtn = document.getElementById('pauseBtn');
     pauseBtn.textContent = autoRotate ? 'Tạm dừng xoay' : 'Tiếp tục xoay';
